@@ -98,6 +98,7 @@ export function toFrontendVideo(video: BackendVideoView): Video {
     },
     likes: video.likesCount,
     liked: video.liked,
+    status: video.status,
     createdAt: video.createTime,
     ownedByMe: video.ownedByMe,
   }

@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Clapperboard, Heart, FileVideo2, AlertTriangle, Lock } from 'lucide-react'
 import { BottomNav } from '@/components/bottom-nav'
 import { VideoGridCard } from '@/components/video-grid-card'
@@ -8,6 +8,13 @@ import { PaginationBar } from '@/components/pagination-bar'
 import { deleteVideo, fetchMyVideos } from '@/lib/api'
 import { useAuth } from '@/lib/auth-context'
 import { useToast } from '@/lib/toast'
+import {
+  getPendingUploadMatches,
+  hasPendingUploads,
+  removePendingUpload,
+  VIDEO_STATUS_FAILED,
+  VIDEO_STATUS_READY,
+} from '@/lib/upload-status'
 import type { Video } from '@/lib/types'
 
 const PAGE_SIZE = 6
@@ -28,6 +35,56 @@ export default function MyVideosPage() {
     [videos],
   )
 
+  const notifyTrackedUploadStatus = useCallback(
+    (list: Video[]) => {
+      const matches = getPendingUploadMatches(list)
+      matches.forEach(({ pending, video }) => {
+        if (video.status === VIDEO_STATUS_READY) {
+          removePendingUpload(video.id)
+          toast('上传成功', {
+            description: `${video.title || pending.title} 已完成转码，并出现在作品列表中。`,
+            variant: 'success',
+          })
+        }
+        if (video.status === VIDEO_STATUS_FAILED) {
+          removePendingUpload(video.id)
+          toast('上传失败', {
+            description: `${video.title || pending.title} 转码失败，请重新上传合规视频。`,
+            variant: 'error',
+          })
+        }
+      })
+    },
+    [toast],
+  )
+
+  const loadVideos = useCallback(
+    async (targetPage: number, options?: { silent?: boolean; updateList?: boolean }) => {
+      if (!session) return
+      const shouldUpdateList = options?.updateList !== false
+      if (!options?.silent) setLoading(true)
+      try {
+        const data = await fetchMyVideos(session, targetPage, PAGE_SIZE)
+        if (shouldUpdateList) {
+          setVideos(data.list)
+          setTotal(data.total)
+          setTotalPages(Math.max(1, data.totalPage))
+        }
+        notifyTrackedUploadStatus(data.list)
+      } catch (error) {
+        if (!options?.silent) {
+          toast('作品列表加载失败', {
+            description: error instanceof Error ? error.message : '后端请求失败',
+            variant: 'error',
+          })
+        }
+      } finally {
+        if (!options?.silent) setLoading(false)
+      }
+    },
+    [notifyTrackedUploadStatus, session, toast],
+  )
+
   useEffect(() => {
     if (!ready || !session) {
       // 未登录或鉴权态未恢复时清空作品，避免展示上一个账号的缓存内容
@@ -36,31 +93,31 @@ export default function MyVideosPage() {
       setTotalPages(1)
       return
     }
-    let ignore = false
-    setLoading(true)
     // 页码变化即重新请求后端分页，前端不做本地切片，保证删除后 total 准确
-    fetchMyVideos(session, page, PAGE_SIZE)
-      .then((data) => {
-        if (ignore) return
-        setVideos(data.list)
-        setTotal(data.total)
-        setTotalPages(Math.max(1, data.totalPage))
-      })
-      .catch((error) => {
-        if (ignore) return
-        toast('作品列表加载失败', {
-          description: error instanceof Error ? error.message : '后端请求失败',
-          variant: 'error',
-        })
-      })
-      .finally(() => {
-        if (!ignore) setLoading(false)
-      })
+    void loadVideos(page)
+  }, [loadVideos, page, ready, session])
+
+  useEffect(() => {
+    if (!ready || !session || !hasPendingUploads()) return
+    let cancelled = false
+    let attempts = 0
+    const timer = window.setInterval(() => {
+      if (cancelled || !hasPendingUploads()) {
+        window.clearInterval(timer)
+        return
+      }
+      attempts += 1
+      // 只检查第一页的刚上传记录；用户切到其他页时不静默改动当前列表内容。
+      void loadVideos(1, { silent: true, updateList: page === 1 })
+      if (attempts >= 12) {
+        window.clearInterval(timer)
+      }
+    }, 2500)
     return () => {
-      // 快速切页时丢弃旧请求回包，防止后返回的数据覆盖新页状态
-      ignore = true
+      cancelled = true
+      window.clearInterval(timer)
     }
-  }, [page, ready, session, toast])
+  }, [loadVideos, page, ready, session])
 
   const goPage = (p: number) => {
     // 分页条所有跳转都先过边界校验，避免请求不存在的页码
@@ -86,10 +143,7 @@ export default function MyVideosPage() {
         setPage((p) => p - 1)
       } else {
         // 删除后重新拉当前页，保证 total/totalPage 与后端分页状态一致
-        const data = await fetchMyVideos(session, page, PAGE_SIZE)
-        setVideos(data.list)
-        setTotal(data.total)
-        setTotalPages(Math.max(1, data.totalPage))
+        await loadVideos(page)
       }
     } catch (error) {
       toast('删除失败', {

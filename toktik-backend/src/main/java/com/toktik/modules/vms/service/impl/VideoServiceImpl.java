@@ -338,9 +338,8 @@ public class VideoServiceImpl extends ServiceImpl<VideoMapper, Video> implements
     QueryWrapper<Video> buildUserVideosWrapper(Long userId) {
         QueryWrapper<Video> wrapper = new QueryWrapper<>();
         wrapper.lambda()
-                // 作品中心只看自己的成品视频，转码中/失败/软删视频都不出现在管理页
+                // 作品中心必须展示转码中和失败状态，用户才能感知刚上传的视频最终有没有成功。
                 .eq(Video::getUserId, userId)
-                .eq(Video::getStatus, VIDEO_STATUS_READY)
                 .eq(Video::getIsDeleted, NOT_DELETED);
         wrapper.orderByDesc("create_time");
         return wrapper;

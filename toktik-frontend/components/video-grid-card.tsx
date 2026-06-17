@@ -1,7 +1,11 @@
 'use client'
 
-import { Heart, Trash2, Clock, Hash } from 'lucide-react'
+import { Heart, Trash2, Clock, Hash, Loader2, AlertTriangle } from 'lucide-react'
 import type { Video } from '@/lib/types'
+import {
+  VIDEO_STATUS_FAILED,
+  VIDEO_STATUS_READY,
+} from '@/lib/upload-status'
 
 function formatCount(n: number) {
   if (n >= 10000) return `${(n / 10000).toFixed(1)}w`
@@ -20,22 +24,49 @@ interface VideoGridCardProps {
 }
 
 export function VideoGridCard({ video, onDelete }: VideoGridCardProps) {
+  const isReady = video.status === VIDEO_STATUS_READY
+  const isFailed = video.status === VIDEO_STATUS_FAILED
+
   return (
     <div className="group animate-float-card overflow-hidden rounded-2xl border border-border bg-card">
       <div className="relative aspect-[3/4] overflow-hidden bg-black">
-        <img
-          // 封面来自后端第 1 秒截图，加载失败时回落占位图保证作品网格不塌
-          src={video.cover || '/placeholder.svg'}
-          alt={video.title}
-          className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-        />
+        {isReady ? (
+          <img
+            // 封面来自后端第 1 秒截图，加载失败时回落占位图保证作品网格不塌
+            src={video.cover || '/placeholder.svg'}
+            alt={video.title}
+            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+          />
+        ) : (
+          <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-secondary px-4 text-center">
+            <span
+              className={`flex size-14 items-center justify-center rounded-2xl ${
+                isFailed ? 'bg-destructive/15 text-destructive' : 'bg-brand/15 text-brand'
+              }`}
+            >
+              {isFailed ? (
+                <AlertTriangle className="size-7" />
+              ) : (
+                <Loader2 className="size-7 animate-spin" />
+              )}
+            </span>
+            <span className="text-sm font-bold text-foreground">
+              {isFailed ? '上传失败' : '转码中'}
+            </span>
+            <span className="text-xs leading-relaxed text-muted-foreground">
+              {isFailed ? '请重新上传合规视频' : '完成后会自动可播放'}
+            </span>
+          </div>
+        )}
         <div className="absolute inset-0 bg-gradient-to-t from-black/70 to-transparent" />
 
         {/* 点赞数 */}
-        <span className="absolute bottom-2 left-2 flex items-center gap-1 text-xs font-semibold text-white drop-shadow">
-          <Heart className="size-3.5 fill-white" />
-          {formatCount(video.likes)}
-        </span>
+        {isReady ? (
+          <span className="absolute bottom-2 left-2 flex items-center gap-1 text-xs font-semibold text-white drop-shadow">
+            <Heart className="size-3.5 fill-white" />
+            {formatCount(video.likes)}
+          </span>
+        ) : null}
 
         {/* 删除按钮 */}
         <button
@@ -46,6 +77,16 @@ export function VideoGridCard({ video, onDelete }: VideoGridCardProps) {
         >
           <Trash2 className="size-4" />
         </button>
+
+        {!isReady ? (
+          <span
+            className={`absolute bottom-2 left-2 rounded-full px-2 py-0.5 text-[10px] font-medium text-white ${
+              isFailed ? 'bg-destructive' : 'bg-brand'
+            }`}
+          >
+            {isFailed ? '失败' : '处理中'}
+          </span>
+        ) : null}
 
         {/* 他人视频标记 */}
         {!video.ownedByMe ? (

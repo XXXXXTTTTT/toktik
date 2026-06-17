@@ -67,7 +67,7 @@ class VideoAsyncPublishServiceTest {
     }
 
     @Test
-    void recommendAndUserListQueriesOnlyReturnReadyAndNotDeletedVideos() {
+    void recommendOnlyReturnsReadyVideosAndUserListKeepsUploadStatusVisible() {
         initVideoTableInfo();
         VideoServiceImpl videoService = new VideoServiceImpl();
 
@@ -75,11 +75,10 @@ class VideoAsyncPublishServiceTest {
         QueryWrapper<Video> userListWrapper = videoService.buildUserVideosWrapper(6L);
 
         assertTrue(recommendWrapper.getSqlSegment().contains("status"));
-        assertTrue(userListWrapper.getSqlSegment().contains("status"));
+        assertFalse(userListWrapper.getSqlSegment().contains("status"));
         assertTrue(recommendWrapper.getSqlSegment().contains("is_deleted"));
         assertTrue(userListWrapper.getSqlSegment().contains("is_deleted"));
         assertTrue(recommendWrapper.getParamNameValuePairs().containsValue(1));
-        assertTrue(userListWrapper.getParamNameValuePairs().containsValue(1));
         assertTrue(recommendWrapper.getParamNameValuePairs().containsValue(0));
         assertTrue(userListWrapper.getParamNameValuePairs().containsValue(0));
     }

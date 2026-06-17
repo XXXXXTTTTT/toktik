@@ -8,6 +8,7 @@ import { UploadDropzone } from '@/components/upload-dropzone'
 import { createVideo } from '@/lib/api'
 import { useAuth } from '@/lib/auth-context'
 import { useToast } from '@/lib/toast'
+import { trackPendingUpload } from '@/lib/upload-status'
 
 export default function UploadPage() {
   const router = useRouter()
@@ -34,13 +35,14 @@ export default function UploadPage() {
     setSubmitting(true)
     try {
       // createVideo 会组装 multipart/form-data，后端拿到后立即落库并异步转码
-      await createVideo(file, title.trim(), session)
+      const video = await createVideo(file, title.trim(), session)
+      trackPendingUpload(video)
       setSubmitting(false)
-      toast('发布成功', {
-        description: '后台将继续转码，转码完成后会进入作品列表。',
+      toast('已提交上传', {
+        description: '作品列表会继续追踪转码结果，成功或失败都会提示你。',
         variant: 'success',
       })
-      // 给用户留出成功反馈时间，再跳到作品中心查看转码完成后的结果
+      // 给用户留出提交反馈时间，再跳到作品中心追踪刚上传视频的真实状态
       setTimeout(() => router.push('/my-videos'), 900)
     } catch (error) {
       setSubmitting(false)
