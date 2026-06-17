@@ -34,10 +34,19 @@ export interface BackendPage<T> {
   list: T[]
 }
 
+type ErrorMessage =
+  | string
+  | {
+      error?: string
+      msg?: string
+      message?: string
+    }
+  | null
+  | undefined
+
 interface CommonResult<T> {
   code: number
-  message: string
-  data: T
+  message: T | ErrorMessage
 }
 
 interface LoginPayload {
@@ -60,12 +69,34 @@ function authHeader(session: AuthSession | null): HeadersInit {
 }
 
 async function readResult<T>(response: Response): Promise<T> {
-  // 后端统一 CommonResult，前端只认 code=200，业务错误全部收敛成 Error 给 toast 展示
+  // 后端统一 CommonResult：HTTP 只表示链路通不通，业务成败统一看 code=0。
   const body = (await response.json()) as CommonResult<T>
-  if (!response.ok || body.code !== 200) {
-    throw new Error(body.message || `请求失败：${response.status}`)
+  if (!response.ok || body.code !== 0) {
+    throw new Error(extractErrorMessage(body.message, body.code, response.status))
   }
-  return body.data
+  // 成功响应把业务载荷直接放在 message，和课程项目中成熟 FastAPI 后端的约定保持一致。
+  return body.message as T
+}
+
+function extractErrorMessage(message: ErrorMessage | unknown, code: number, status: number) {
+  if (typeof message === 'string' && message.trim()) return message
+  if (message && typeof message === 'object') {
+    const payload = message as { error?: unknown; msg?: unknown; message?: unknown }
+    // 失败响应固定带 error/msg，toast 优先展示 msg，括号中保留错误类型方便答辩和联调定位。
+    if (typeof payload.msg === 'string' && payload.msg.trim()) {
+      return typeof payload.error === 'string' && payload.error.trim()
+        ? `${payload.error}：${payload.msg}`
+        : payload.msg
+    }
+    if (typeof payload.message === 'string' && payload.message.trim()) return payload.message
+    if (typeof payload.error === 'string' && payload.error.trim()) return payload.error
+  }
+  return responseErrorText(code, status)
+}
+
+function responseErrorText(code: number, status: number) {
+  if (code !== 0) return `请求失败：${code}`
+  return `请求失败：${status}`
 }
 
 async function request<T>(

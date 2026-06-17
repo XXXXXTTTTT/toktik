@@ -1,7 +1,9 @@
 package com.toktik.config;
 
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.Ordered;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import org.springframework.web.filter.CorsFilter;
@@ -24,13 +26,18 @@ public class GlobalCorsConfig {
         config.setAllowCredentials(true);
         // Authorization 必须放行，否则前端无法携带 Bearer Token
         config.addAllowedHeader("*");
-        // 只开放项目实际用到的方法，满足联调同时减少无关方法暴露
-        config.addAllowedMethod("GET");
-        config.addAllowedMethod("POST");
-        config.addAllowedMethod("OPTIONS");
-        config.addAllowedMethod("DELETE");
+        // 让 CORS 层不参与业务方法判断，真正的权限收口交给 Security 和 Controller。
+        config.addAllowedMethod("*");
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", config);
         return new CorsFilter(source);
+    }
+
+    @Bean
+    public FilterRegistrationBean<CorsFilter> corsFilterRegistration(CorsFilter corsFilter) {
+        FilterRegistrationBean<CorsFilter> registration = new FilterRegistrationBean<>(corsFilter);
+        // 最高优先级保证跨域头先于 Security 鉴权解析写入，旧 Token 崩溃也不再变成 failed to fetch。
+        registration.setOrder(Ordered.HIGHEST_PRECEDENCE);
+        return registration;
     }
 }

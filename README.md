@@ -35,7 +35,7 @@ OR
 mysql -u root -p toktik < sql/toktik.sql
 ```
 
-#### 4. 配置本地数据库连接(用户以及密码需对应修改)
+#### 4. 配置本地MYSQL+REDIS数据库连接(用户以及密码需对应修改)
 
 编辑 `src/main/resources/application-dev.yml`：
 
@@ -50,7 +50,7 @@ spring:
     port: 6379
 ```
 
-如果你的 MySQL 密码不是 `123456`，请改成你本机的实际密码。
+如果你的 MySQL 密码不是 `123456`，请改成你本机的实际密码。(Redis服务同理)
 
 #### 5. 编译项目
 

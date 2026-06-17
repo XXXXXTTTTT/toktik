@@ -11,8 +11,10 @@ import org.springframework.security.config.annotation.web.configuration.WebSecur
 import org.springframework.security.config.annotation.web.configurers.ExpressionUrlAuthorizationConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.channel.ChannelProcessingFilter;
 import org.springframework.security.web.access.intercept.FilterSecurityInterceptor;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.web.filter.CorsFilter;
 
 
 /**
@@ -35,6 +37,8 @@ public class SecurityConfig {
     private DynamicSecurityService dynamicSecurityService;
     @Autowired
     private DynamicSecurityFilter dynamicSecurityFilter;
+    @Autowired
+    private CorsFilter corsFilter;
 
     @Bean
     WebSecurityCustomizer webSecurityCustomizer() {
@@ -90,8 +94,10 @@ public class SecurityConfig {
                 .exceptionHandling()
                 .accessDeniedHandler(restfulAccessDeniedHandler)
                 .authenticationEntryPoint(restAuthenticationEntryPoint)
-                // JWT 过滤器放在账号密码过滤器前，先把无状态 Token 还原成 SecurityContext
+                // CORS 必须先于 JWT 解析执行，旧 Token 异常也要带跨域头返回给前端。
                 .and()
+                .addFilterBefore(corsFilter, ChannelProcessingFilter.class)
+                // JWT 过滤器放在账号密码过滤器前，先把无状态 Token 还原成 SecurityContext
                 .addFilterBefore(jwtAuthenticationTokenFilter, UsernamePasswordAuthenticationFilter.class);
         // 保留动态权限扩展点
         if(dynamicSecurityService!=null){

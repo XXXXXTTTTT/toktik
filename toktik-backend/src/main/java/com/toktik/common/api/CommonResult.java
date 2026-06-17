@@ -5,16 +5,14 @@ package com.toktik.common.api;
  */
 public class CommonResult<T> {
     private long code;
-    private String message;
-    private T data;
+    private Object message;
 
     protected CommonResult() {
     }
 
-    protected CommonResult(long code, String message, T data) {
+    protected CommonResult(long code, Object message) {
         this.code = code;
         this.message = message;
-        this.data = data;
     }
 
     /**
@@ -23,8 +21,8 @@ public class CommonResult<T> {
      * @param data 获取的数据
      */
     public static <T> CommonResult<T> success(T data) {
-        // 全接口统一 code/message/data，前端 API 层只需写一套解析逻辑
-        return new CommonResult<T>(ResultCode.SUCCESS.getCode(), ResultCode.SUCCESS.getMessage(), data);
+        // 对齐成熟项目响应规范：code=0 表示成功，message 直接承载业务载荷。
+        return new CommonResult<T>(ResultCode.SUCCESS.getCode(), data);
     }
 
     /**
@@ -34,7 +32,7 @@ public class CommonResult<T> {
      * @param  message 提示信息
      */
     public static <T> CommonResult<T> success(T data, String message) {
-        return new CommonResult<T>(ResultCode.SUCCESS.getCode(), message, data);
+        return new CommonResult<T>(ResultCode.SUCCESS.getCode(), message);
     }
 
     /**
@@ -42,7 +40,7 @@ public class CommonResult<T> {
      * @param errorCode 错误码
      */
     public static <T> CommonResult<T> failed(IErrorCode errorCode) {
-        return new CommonResult<T>(errorCode.getCode(), errorCode.getMessage(), null);
+        return failed(errorCode, errorCode.getMessage());
     }
 
     /**
@@ -51,8 +49,8 @@ public class CommonResult<T> {
      * @param message 错误信息
      */
     public static <T> CommonResult<T> failed(IErrorCode errorCode,String message) {
-        // 保留业务自定义错误文案，删除越权和注销验密能给出清晰答辩证据
-        return new CommonResult<T>(errorCode.getCode(), message, null);
+        // 失败 message 统一包含 error/msg，答辩和前端都能快速定位错误类型与原因。
+        return new CommonResult<T>(errorCode.getCode(), errorPayload(errorCode.getMessage(), message));
     }
 
     /**
@@ -60,7 +58,7 @@ public class CommonResult<T> {
      * @param message 提示信息
      */
     public static <T> CommonResult<T> failed(String message) {
-        return new CommonResult<T>(ResultCode.FAILED.getCode(), message, null);
+        return failed(ResultCode.FAILED, message);
     }
 
     /**
@@ -82,22 +80,35 @@ public class CommonResult<T> {
      * @param message 提示信息
      */
     public static <T> CommonResult<T> validateFailed(String message) {
-        return new CommonResult<T>(ResultCode.VALIDATE_FAILED.getCode(), message, null);
+        return failed(ResultCode.VALIDATE_FAILED, message);
     }
 
     /**
      * 未登录返回结果
      */
     public static <T> CommonResult<T> unauthorized(T data) {
-        // 401 统一给前端鉴权态处理，登录失效和未登录入口表现一致
-        return new CommonResult<T>(ResultCode.UNAUTHORIZED.getCode(), ResultCode.UNAUTHORIZED.getMessage(), data);
+        // Token 错误统一用业务码 105，HTTP 仍保持可达，前端只按 code 做鉴权态切换。
+        String msg = data instanceof String ? (String) data : ResultCode.UNAUTHORIZED.getMessage();
+        return failed(ResultCode.UNAUTHORIZED, msg);
     }
 
     /**
      * 未授权返回结果
      */
     public static <T> CommonResult<T> forbidden(T data) {
-        return new CommonResult<T>(ResultCode.FORBIDDEN.getCode(), ResultCode.FORBIDDEN.getMessage(), data);
+        String msg = data instanceof String ? (String) data : ResultCode.FORBIDDEN.getMessage();
+        return failed(ResultCode.FORBIDDEN, msg);
+    }
+
+    public static <T> CommonResult<T> unknown() {
+        return failed(ResultCode.UNKNOWN, "服务暂时不可用，请稍后重试");
+    }
+
+    private static java.util.Map<String, String> errorPayload(String error, String msg) {
+        java.util.Map<String, String> payload = new java.util.LinkedHashMap<>();
+        payload.put("error", error);
+        payload.put("msg", msg);
+        return payload;
     }
 
     public long getCode() {
@@ -108,19 +119,11 @@ public class CommonResult<T> {
         this.code = code;
     }
 
-    public String getMessage() {
+    public Object getMessage() {
         return message;
     }
 
-    public void setMessage(String message) {
+    public void setMessage(Object message) {
         this.message = message;
-    }
-
-    public T getData() {
-        return data;
-    }
-
-    public void setData(T data) {
-        this.data = data;
     }
 }

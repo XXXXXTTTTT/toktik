@@ -19,12 +19,23 @@ public class RestfulAccessDeniedHandler implements AccessDeniedHandler{
                        HttpServletResponse response,
                        AccessDeniedException e) throws IOException, ServletException {
         // 权限拒绝也保证跨域响应完整，方便前端直接弹出业务提示。
-        response.setHeader("Access-Control-Allow-Origin", "*");
+        writeCorsHeaders(request, response);
         response.setHeader("Cache-Control","no-cache");
         response.setCharacterEncoding("UTF-8");
-        response.setContentType("application/json");
+        response.setContentType("application/json;charset=UTF-8");
+        response.setStatus(HttpServletResponse.SC_OK);
         // 不把异常堆栈暴露给浏览器，只返回可读的业务错误。
-        response.getWriter().println(JSONUtil.parse(CommonResult.forbidden(e.getMessage())));
+        response.getWriter().println(JSONUtil.toJsonStr(CommonResult.forbidden(e.getMessage())));
         response.getWriter().flush();
+    }
+
+    private void writeCorsHeaders(HttpServletRequest request, HttpServletResponse response) {
+        String origin = request.getHeader("Origin");
+        // 带凭证跨域必须回显真实 Origin，避免权限错误被浏览器包装成 failed to fetch。
+        response.setHeader("Access-Control-Allow-Origin", origin == null ? "*" : origin);
+        response.setHeader("Vary", "Origin");
+        response.setHeader("Access-Control-Allow-Credentials", "true");
+        response.setHeader("Access-Control-Allow-Headers", "*");
+        response.setHeader("Access-Control-Allow-Methods", "GET,POST,OPTIONS,DELETE,PUT,PATCH");
     }
 }

@@ -82,7 +82,7 @@ public class RequestLogAspect {
 
         long costTime = System.currentTimeMillis() - startTime;
 
-        // 出参落日志，前后端联调时能直接对照 CommonResult 的 code/message/data
+        // 出参落日志，前后端联调时能直接对照 CommonResult 的 code/message 统一响应
         String responseStr = "";
         try {
             responseStr = JSONUtil.toJsonStr(result);
